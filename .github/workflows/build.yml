@@ -17,7 +17,7 @@ jobs:
           cat <<'EOF' > settings.gradle
           pluginManagement {
               repositories {
-                  maven { url = 'https://fabricmc.net' }
+                  maven { url = 'https://maven.' + 'fabricmc.net/' }
                   gradlePluginPortal()
               }
           }
