@@ -1,1 +1,75 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.6.0
+      - name: files
+        run: |
+          mkdir -p src/main/java/lowhp src/main/resources
+          cat <<'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  maven { url = 'https://maven.fabricmc.net/' }
+                  gradlePluginPortal()
+              }
+          }
+          rootProject.name = 'lowhp'
+          EOF
+          cat <<'EOF' > build.gradle
+          plugins { id 'net.fabricmc.fabric-loom' version '1.19.0' }
+          version = '1.0'
+          dependencies {
+              minecraft 'com.mojang:minecraft:26.3'
+              implementation 'net.fabricmc:fabric-loader:0.19.5'
+              implementation 'net.fabricmc.fabric-api:fabric-api:0.168.0+26.3'
+          }
+          tasks.withType(JavaCompile).configureEach { options.release = 25 }
+          EOF
+          cat <<'EOF' > src/main/resources/fabric.mod.json
+          {
+            "schemaVersion": 1,
+            "id": "lowhp",
+            "version": "1.0",
+            "name": "LowHP",
+            "environment": "client",
+            "entrypoints": { "client": ["lowhp.LowHp"] },
+            "depends": { "minecraft": "~26.3", "fabric-api": "*" }
+          }
+          EOF
+          cat <<'EOF' > src/main/java/lowhp/LowHp.java
+          package lowhp;
 
+          import net.fabricmc.api.ClientModInitializer;
+          import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+          import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+          import net.minecraft.client.Minecraft;
+          import net.minecraft.resources.Identifier;
+
+          public class LowHp implements ClientModInitializer {
+              @Override
+              public void onInitializeClient() {
+                  HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
+                      Identifier.fromNamespaceAndPath("lowhp", "hp"), (graphics, delta) -> {
+                          Minecraft mc = Minecraft.getInstance();
+                          if (mc.player == null) return;
+                          float hp = mc.player.getHealth();
+                          if (hp <= 0 || hp > 12) return;
+                          graphics.centeredText(mc.font, String.valueOf((int) Math.ceil(hp)),
+                              graphics.guiWidth() / 2, graphics.guiHeight() / 2 + 10, 0xFFFFFFFF);
+                      });
+              }
+          }
+          EOF
+      - run: gradle build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lowhp-mod
+          path: build/libs/*.jar
